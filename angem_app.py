@@ -1512,7 +1512,9 @@ def page_gestion(mode="financement", vue_admin=False):
     nom_agent = st.session_state.user['nom'].upper()
     is_unifie = (mode == "unifie")
     if is_unifie:
-        badge_filter = "(in_finance='OUI' OR in_recouvrement='OUI')"
+        # Vue unifiée : tous les dossiers, sans filtrer par dispositif ni indicateur.
+        # Les champs d'origine restent inchangés dans la base.
+        badge_filter = "1=1"
     else:
         badge = "in_finance" if mode == "financement" else "in_recouvrement"
         badge_filter = f"{badge}='OUI'"
@@ -1533,10 +1535,16 @@ def page_gestion(mode="financement", vue_admin=False):
 
     try:
         with engine.connect() as conn:
-            df = pd.read_sql_query(
-                text(f"SELECT * FROM dossiers WHERE type_dispositif=:env AND {badge_filter} ORDER BY id DESC"),
-                conn, params={"env": env}
-            ).fillna('')
+            if is_unifie:
+                df = pd.read_sql_query(
+                    text("SELECT * FROM dossiers ORDER BY id DESC"),
+                    conn
+                ).fillna('')
+            else:
+                df = pd.read_sql_query(
+                    text(f"SELECT * FROM dossiers WHERE type_dispositif=:env AND {badge_filter} ORDER BY id DESC"),
+                    conn, params={"env": env}
+                ).fillna('')
     except Exception:
         df = pd.DataFrame()
 
